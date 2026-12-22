@@ -2,15 +2,18 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
-from sklearn.model_selection import train_test_split, cross_val_score, GridSearchCV
+from sklearn.model_selection import train_test_split, cross_val_score
 from sklearn.preprocessing import StandardScaler, LabelEncoder
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+from sklearn.metrics import accuracy_score, confusion_matrix
 from sklearn.metrics import mean_squared_error, r2_score
 from sklearn.linear_model import LogisticRegression, LinearRegression
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from sklearn.svm import SVC
 from sklearn.neighbors import KNeighborsClassifier
+from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
+import os
+import joblib
 import warnings
 warnings.filterwarnings('ignore')
 
@@ -41,13 +44,18 @@ def generate_sample_data(n_samples=1000):
     df = pd.DataFrame(data)
     
     # Generate target variable (final grade) based on features with some noise
+    family_support_factor = df['family_support'].map({'Low': -3, 'Medium': 0, 'High': 4})
+    internet_factor = df['internet_access'].map({'No': -2, 'Yes': 2})
+
     df['final_grade'] = (
-        df['previous_grade'] * 0.3 +
-        df['study_hours_per_week'] * 0.8 +
-        df['attendance_percentage'] * 0.3 +
-        df['assignments_completed'] * 1.5 +
-        df['participation_score'] * 2 +
-        np.random.normal(0, 5, n_samples)
+        df['previous_grade'] * 0.30 +
+        df['study_hours_per_week'] * 0.78 +
+        df['attendance_percentage'] * 0.28 +
+        df['assignments_completed'] * 1.45 +
+        df['participation_score'] * 1.85 +
+        family_support_factor +
+        internet_factor +
+        np.random.normal(0, 4.5, n_samples)
     )
     
     # Normalize final grade to 0-100 range
@@ -93,8 +101,13 @@ def preprocess_data(df, target_type='classification'):
         y = df_processed['pass_fail']
         le_target = LabelEncoder()
         y = le_target.fit_transform(y)
-    else:  # regression
+    elif target_type == 'category':
+        y = df_processed['grade_category']
+        y = y.astype(str)
+    elif target_type == 'regression':
         y = df_processed['final_grade']
+    else:
+        raise ValueError("target_type must be 'classification', 'category', or 'regression'")
     
     return X, y, feature_cols, label_encoders
 
@@ -149,8 +162,6 @@ def train_regression_models(X_train, X_test, y_train, y_test):
     """
     Train regression models to predict continuous grades
     """
-    from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
-    
     models = {
         'Linear Regression': LinearRegression(),
         'Random Forest': RandomForestRegressor(n_estimators=100, random_state=42),
@@ -199,24 +210,27 @@ def plot_feature_importance(model, feature_names, model_name):
         importances = model.feature_importances_
         indices = np.argsort(importances)[::-1]
         
-        plt.figure(figsize=(10, 6))
+        sns.set_theme(style='whitegrid')
+        plt.figure(figsize=(10, 6), facecolor='#f8fafc')
         plt.title(f'Feature Importance - {model_name}')
-        plt.bar(range(len(importances)), importances[indices])
+        colors = sns.color_palette('crest', len(importances))
+        plt.bar(range(len(importances)), importances[indices], color=colors)
         plt.xticks(range(len(importances)), [feature_names[i] for i in indices], rotation=45, ha='right')
+        plt.ylabel('Relative importance')
         plt.tight_layout()
         plt.show()
 
 # ============================================
 # 5. VISUALIZATION
 # ============================================
-def visualize_results(df, y_test, predictions, model_name):
+def visualize_results(y_test, predictions, model_name):
     """
     Create visualizations for model results
     """
     # Confusion Matrix
-    plt.figure(figsize=(8, 6))
+    plt.figure(figsize=(8, 6), facecolor='#f8fafc')
     cm = confusion_matrix(y_test, predictions)
-    sns.heatmap(cm, annot=True, fmt='d', cmap='Blues')
+    sns.heatmap(cm, annot=True, fmt='d', cmap='crest', cbar=False)
     plt.title(f'Confusion Matrix - {model_name}')
     plt.ylabel('Actual')
     plt.xlabel('Predicted')
@@ -245,7 +259,9 @@ def main():
     X, y, feature_cols, label_encoders = preprocess_data(df, target_type='classification')
     
     # Split data
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=42, stratify=y
+    )
     
     # Scale features
     scaler = StandardScaler()
@@ -269,6 +285,13 @@ def main():
             importances = rf_model.feature_importances_
             for feat, imp in sorted(zip(feature_cols, importances), key=lambda x: x[1], reverse=True):
                 print(f"   {feat}: {imp:.4f}")
+            plot_feature_importance(rf_model, feature_cols, 'Random Forest')
+
+    visualize_results(
+        y_test,
+        classification_results[best_clf_name]['predictions'],
+        best_clf_name
+    )
     
     # Train regression models
     print("\n7. Training regression models for grade prediction...")
@@ -276,8 +299,9 @@ def main():
     X_train_reg, X_test_reg, y_train_reg, y_test_reg = train_test_split(
         X_reg, y_reg, test_size=0.2, random_state=42
     )
-    X_train_reg_scaled = scaler.fit_transform(X_train_reg)
-    X_test_reg_scaled = scaler.transform(X_test_reg)
+    regression_scaler = StandardScaler()
+    X_train_reg_scaled = regression_scaler.fit_transform(X_train_reg)
+    X_test_reg_scaled = regression_scaler.transform(X_test_reg)
     
     regression_results = train_regression_models(
         X_train_reg_scaled, X_test_reg_scaled, y_train_reg, y_test_reg
@@ -288,6 +312,62 @@ def main():
     print(f"\n8. Best Regression Model: {best_reg_name}")
     print(f"   R² Score: {regression_results[best_reg_name]['r2']:.4f}")
     print(f"   RMSE: {regression_results[best_reg_name]['rmse']:.4f}")
+
+    X_category, y_category, _, _ = preprocess_data(df, target_type='category')
+    X_category_train, X_category_test, y_category_train, y_category_test = train_test_split(
+        X_category, y_category, test_size=0.2, random_state=42, stratify=y_category
+    )
+    category_scaler = StandardScaler()
+    X_category_train_scaled = category_scaler.fit_transform(X_category_train)
+    X_category_test_scaled = category_scaler.transform(X_category_test)
+    category_model = RandomForestClassifier(n_estimators=100, random_state=42)
+    category_model.fit(X_category_train_scaled, y_category_train)
+    category_accuracy = accuracy_score(
+        y_category_test, category_model.predict(X_category_test_scaled)
+    )
+    print(f"\n9. Grade Category Model: Random Forest")
+    print(f"   Accuracy: {category_accuracy:.4f}")
+
+    app_classifier = RandomForestClassifier(n_estimators=100, random_state=42)
+    app_classifier.fit(X_train_scaled, y_train)
+    app_regressor = RandomForestRegressor(n_estimators=100, random_state=42)
+    app_regressor.fit(
+        scaler.transform(X_train_reg),
+        y_train_reg
+    )
+    app_category_model = RandomForestClassifier(n_estimators=100, random_state=42)
+    app_category_model.fit(scaler.transform(X_category_train), y_category_train)
+
+    model_dir = os.path.join(os.path.dirname(__file__), 'models')
+    os.makedirs(model_dir, exist_ok=True)
+    joblib.dump({
+        'data': df,
+        'features': X,
+        'pass_fail': y,
+        'final_grade': y_reg,
+        'grade_category': y_category,
+        'feature_cols': feature_cols,
+        'encoders': label_encoders,
+        'scaler': scaler,
+        'classifier': app_classifier,
+        'regressor': app_regressor,
+        'category_classifier': app_category_model,
+        'model_info': {
+            'accuracy': round(accuracy_score(y_test, app_classifier.predict(X_test_scaled)) * 100, 1),
+            'r2': round(r2_score(
+                y_test_reg,
+                app_regressor.predict(scaler.transform(X_test_reg))
+            ), 3),
+            'category_accuracy': round(category_accuracy * 100, 1),
+            'samples': len(df),
+            'importance': sorted(
+                [{'feature': f, 'value': round(float(v), 4)}
+                 for f, v in zip(feature_cols, app_classifier.feature_importances_)],
+                key=lambda item: item['value'],
+                reverse=True
+            ),
+        },
+    }, os.path.join(model_dir, 'student_performance.joblib'))
     
     print("\n" + "=" * 60)
     print("Analysis Complete!")

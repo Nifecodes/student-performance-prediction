@@ -14,6 +14,7 @@ async function loadModelInfo() {
     const info = await res.json();
 
     document.getElementById("acc").textContent = info.accuracy + "%";
+    document.getElementById("category-acc").textContent = (info.category_accuracy ?? "-") + "%";
     document.getElementById("r2").textContent = info.r2;
     document.getElementById("samples").textContent = info.samples;
 
@@ -80,7 +81,8 @@ function showResult(data) {
 
   document.getElementById("grade").textContent =
     (data.will_pass ? "Likely to PASS" : "Likely to FAIL") +
-    " · Predicted grade: " + data.predicted_grade + "/100";
+    " · Predicted grade: " + data.predicted_grade + "/100" +
+    " · Category: " + data.category;
   document.getElementById("risk").textContent = data.risk + " risk of failing";
 
   const bar = document.getElementById("prob-bar");

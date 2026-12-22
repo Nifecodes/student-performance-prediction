@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Performance Predictor</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>🎓 Student Performance Predictor</h1>
+    <p>Enter a student's details to predict their academic outcome using machine learning.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Student Details</h2>
+      <form id="predict-form" novalidate>
+        <div class="grid">
+          <label>Age
+            <input type="number" name="age" min="10" max="60" value="18" required>
+          </label>
+          <label>Gender
+            <select name="gender">
+              <option>Male</option>
+              <option>Female</option>
+            </select>
+          </label>
+          <label>Parental Education
+            <select name="parental_education">
+              <option>High School</option>
+              <option>Bachelor</option>
+              <option>Master</option>
+              <option>PhD</option>
+            </select>
+          </label>
+          <label>Family Support
+            <select name="family_support">
+              <option>Low</option>
+              <option selected>Medium</option>
+              <option>High</option>
+            </select>
+          </label>
+          <label>Internet Access
+            <select name="internet_access">
+              <option>Yes</option>
+              <option>No</option>
+            </select>
+          </label>
+          <label>Study Hours / Week (0-100)
+            <input type="number" name="study_hours_per_week" min="0" max="100" value="15" required>
+          </label>
+          <label>Attendance % (0-100)
+            <input type="number" name="attendance_percentage" min="0" max="100" value="75" required>
+          </label>
+          <label>Previous Grade (0-100)
+            <input type="number" name="previous_grade" min="0" max="100" value="60" required>
+          </label>
+          <label>Assignments Completed (0-20)
+            <input type="number" name="assignments_completed" min="0" max="20" value="10" required>
+          </label>
+          <label>Participation Score (0-10)
+            <input type="number" name="participation_score" min="0" max="10" step="0.1" value="5" required>
+          </label>
+        </div>
+
+        <p id="error" class="error" hidden></p>
+        <button type="submit" id="submit-btn">Predict Performance</button>
+      </form>
+    </section>
+
+    <section class="card" id="result" hidden>
+      <h2>Prediction Result</h2>
+      <div class="result-top">
+        <div id="badge" class="badge"></div>
+        <div>
+          <p class="big" id="grade"></p>
+          <p class="muted" id="risk"></p>
+        </div>
+      </div>
+      <p class="muted">Probability of passing</p>
+      <div class="bar"><div id="prob-bar" class="bar-fill"></div></div>
+      <p id="prob-text" class="prob-text"></p>
+    </section>
+
+    <section class="card">
+      <h2>About the Model</h2>
+      <div class="stats">
+        <div><strong id="acc">-</strong><span>Classification accuracy</span></div>
+        <div><strong id="r2">-</strong><span>Regression R²</span></div>
+        <div><strong id="samples">-</strong><span>Training records</span></div>
+      </div>
+      <h3>Most Influential Factors</h3>
+      <div id="importance"></div>
+    </section>
+  </main>
+
+  <footer>Final Year Project · Random Forest models · Flask backend</footer>
+
+  <script src="/static/script.js"></script>
+</body>
+</html>
